@@ -71,7 +71,7 @@ function sample(date: string): Day {
       "Walk after dinner",
     ].map((name, i) => ({
       name,
-      id: String(i),
+      id: date + "-" + i,
       hasBody: i === 2,
       remark: i === 2 ? "### Priorities\n- [ ] Plan Monday" : "",
       done: i < (current ? 2 : 3),
@@ -79,8 +79,7 @@ function sample(date: string): Day {
   };
 }
 const count = (d: Day) => d.tasks.filter((t) => t.done).length;
-async function records(before: string, recent = false) {
-  const target = el("days");
+async function records(before: string, recent = false, target = el("days")) {
   const { days, more }: { days: Day[]; more: boolean } = demo
     ? {
         days: Array.from({ length: 6 }, (_, i) =>
@@ -173,7 +172,6 @@ export async function start() {
   el("demo").hidden = !demo;
   if (demo) el("archive").setAttribute("href", "/todo-history?demo=1");
   picker.value = date;
-  picker.max = localDate();
   el("day").textContent = label(date);
   el("retry").onclick = () => location.reload();
   status("Loading…");
@@ -188,9 +186,15 @@ export async function start() {
   weight.value = day.weight?.toString() ?? "";
 
   el("editor").hidden = false;
-  records(date, true)
-    .catch(() => (el("days").textContent = "Could not load earlier entries."))
-    .finally(() => (el("recent").hidden = false));
+  function refreshRecent() {
+    const entries = node("div", "");
+    entries.id = "days";
+    el("days").replaceWith(entries);
+    records(date, true, entries)
+      .catch(() => (entries.textContent = "Could not load earlier entries."))
+      .finally(() => (el("recent").hidden = false));
+  }
+  refreshRecent();
 
   let dirty: Change = {},
     timer = 0,
@@ -216,7 +220,6 @@ export async function start() {
   picker.onchange = () => go(picker.value);
   el("prev").onclick = () => go(shift(date, -1));
   el("next").onclick = () => go(shift(date, 1));
-  input("next").disabled = date >= localDate();
   el("today").onclick = () => go(localDate());
   const renaming = new Map<Task, Promise<void>>();
   function editName(task: Task, title: HTMLButtonElement) {
@@ -338,6 +341,24 @@ export async function start() {
       ? () => sessionStorage.setItem("sample:" + date, JSON.stringify(day))
       : undefined,
     render,
+    () => shift(localDate(), 1),
+    (task, targetDate) => {
+      if (demo) {
+        const target = sample(targetDate);
+        target.tasks.push(task);
+        sessionStorage.setItem("sample:" + targetDate, JSON.stringify(target));
+      }
+      day.tasks = day.tasks.filter((item) => item !== task);
+      if (targetDate < date) refreshRecent();
+      const destination = document.createElement("a");
+      destination.href = link(targetDate);
+      destination.textContent = label(targetDate);
+      destination.onclick = (event) => {
+        event.preventDefault();
+        go(targetDate);
+      };
+      sync.replaceChildren("Moved to ", destination);
+    },
   );
   function updateOpen(open: HTMLButtonElement, task: Task) {
     open.classList.toggle("has-body", !!task.hasBody);

@@ -81,6 +81,12 @@ Astro.response.headers.set('Cache-Control', 'private, no-store')
         <button id="page-discard">Discard changes</button>
       </div>
       <textarea id="page-name" rows="1" maxlength="300" aria-label="Page title"></textarea>
+      <div class="page-schedule">
+        <label for="page-date">Diary</label>
+        <input type="date" id="page-date" required />
+        <button type="button" id="page-move" hidden>Move</button>
+        <button type="button" id="page-tomorrow">Move to tomorrow</button>
+      </div>
       <label class="page-check"><input type="checkbox" id="page-done"/> Done</label>
       <small id="page-notice" hidden>Edit this page in Notion to preserve embedded content and formatting.</small>
       <div class="md-frame" id="page-frame" hidden>

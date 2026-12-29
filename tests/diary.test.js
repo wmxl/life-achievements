@@ -317,3 +317,33 @@ test("task icons ignore empty blocks and include embedded content", async () => 
     more: false,
   });
 });
+
+const move = { action: "move", date, id: task.id, targetDate: "2027-01-01" };
+test("move only changes the Diary relation on the existing task", async () => {
+  const { calls, api } = mock(rows, { results: [task] }, { results: [{ id: "next" }] }, {});
+  await api.save(move);
+  assert.equal(calls[2].body.filter.date.equals, move.targetDate);
+  assert.equal(calls.length, 4);
+  assert.ok(calls[3].url.endsWith("/pages/task"));
+  assert.equal(calls[3].method, "PATCH");
+  assert.deepEqual(calls[3].body, {
+    properties: { Diary: { relation: [{ id: "next" }] } },
+  });
+});
+test("create a missing destination before moving", async () => {
+  const { calls, api } = mock(rows, { results: [task] }, { results: [] }, { id: "new" }, {});
+  await api.save(move);
+  assert.equal(calls[3].body.properties.Date.date.start, move.targetDate);
+  assert.deepEqual(calls[4].body.properties.Diary.relation, [{ id: "new" }]);
+});
+test("reject invalid or ambiguous moves before writing", async () => {
+  const multiple = { ...task, properties: { ...task.properties,
+    Diary: { relation: [{ id: "day" }, { id: "other" }] } } };
+  const { calls, api } = mock(rows, { results: [] }, rows, { results: [multiple] },
+    rows, { results: [task] }, { results: [page, page] });
+  await assert.rejects(api.save({ ...move, targetDate: "2027-02-29" }), /Invalid date/);
+  await assert.rejects(api.save(move), /changed/);
+  await assert.rejects(api.save(move), /links/);
+  await assert.rejects(api.save(move), /duplicate/);
+  assert.ok(calls.every((call) => call.url.endsWith("/query")));
+});

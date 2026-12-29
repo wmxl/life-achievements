@@ -76,6 +76,16 @@ export function createDiary(token, request = fetch) {
       );
     return results[0];
   }
+  function createDay(date, properties = {}) {
+    return notion("pages", {
+      parent: { database_id: diary },
+      properties: {
+        Name: { title: rich(date) },
+        Date: { date: { start: date } },
+        ...properties,
+      },
+    });
+  }
   function readChecks(properties = {}) {
     return Object.fromEntries(
       diaryChecks.map((field) => [field, properties[field]?.checkbox ?? false]),
@@ -89,7 +99,7 @@ export function createDiary(token, request = fetch) {
       weight: p["体重"]?.number ?? null,
     };
   }
-  async function readTasks(ids) {
+  async function readTasks(ids, requireSingleDay = false) {
     const list = [];
     if (!ids.length) return list;
     let cursor;
@@ -103,7 +113,9 @@ export function createDiary(token, request = fetch) {
         list.push({
           id,
           edited: last_edited_time,
-          day: p.Diary.relation[0]?.id,
+          day: requireSingleDay && p.Diary.relation.length !== 1
+            ? undefined
+            : p.Diary.relation[0]?.id,
           name: plain(p.Name.title),
           done: p.Done.checkbox,
         });
@@ -195,10 +207,14 @@ export function createDiary(token, request = fetch) {
     remark,
     originalRemark,
     originalName,
+    targetDate,
     ...fields
   }) {
     const properties = {};
     switch (action) {
+      case "move":
+        checkDate(targetDate);
+        break;
       case "editTask":
         encodeBody(remark, true);
         break;
@@ -236,9 +252,9 @@ export function createDiary(token, request = fetch) {
         throw new DiaryError("Invalid action.");
     }
     let page = await findDay(date);
-    if (["toggle", "rename", "delete", "editTask"].includes(action)) {
+    if (["toggle", "rename", "delete", "editTask", "move"].includes(action)) {
       const task =
-        page && (await readTasks([page.id])).find((t) => t.id === id);
+        page && (await readTasks([page.id], action === "move")).find((t) => t.id === id);
       if (
         !task ||
         (["rename", "delete"].includes(action) && task.name !== originalName)
@@ -247,6 +263,19 @@ export function createDiary(token, request = fetch) {
           "This task has changed. Refresh and try again.",
           409,
         );
+      if (action === "move") {
+        if (task.day !== page.id)
+          throw new DiaryError("Check the task’s Diary links in Notion first.", 409);
+        if (targetDate !== date) {
+          const target = (await findDay(targetDate)) ?? (await createDay(targetDate));
+          await notion(
+            "pages/" + task.id,
+            { properties: { Diary: { relation: [{ id: target.id }] } } },
+            "PATCH",
+          );
+        }
+        return { id, date: targetDate };
+      }
       if (action === "editTask") {
         const saved = await updateBody(
           notion,
@@ -284,15 +313,7 @@ export function createDiary(token, request = fetch) {
           "The entry was moved or deleted. Refresh the page.",
           409,
         );
-      page = await notion("pages", {
-        parent: { database_id: diary },
-
-        properties: {
-          Name: { title: rich(date) },
-          Date: { date: { start: date } },
-          ...properties,
-        },
-      });
+      page = await createDay(date, properties);
     } else if (action === "edit") {
       if (Object.keys(properties).length)
         await notion("pages/" + page.id, { properties }, "PATCH");

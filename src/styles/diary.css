@@ -652,6 +652,28 @@ body:has(#task-page[open]) {
   resize: none;
   overflow: hidden;
 }
+.page-schedule {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 14px;
+  font-size: 14px;
+}
+.page-schedule label {
+  color: #62738c;
+}
+.page-schedule :is(input, button) {
+  padding: 7px 10px;
+  color: var(--blue);
+}
+#page-date {
+  color: inherit;
+}
+#page-move {
+  background: var(--blue);
+  color: white;
+}
 .page-check {
   display: flex;
   align-items: center;

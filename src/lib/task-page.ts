@@ -12,10 +12,15 @@ export function taskPage(
   api: (query: string, body?: object) => Promise<any>,
   saveDemo: (() => void) | undefined,
   render: () => void,
+  tomorrow: () => string,
+  moved: (task: Task, targetDate: string) => void,
 ) {
   const dialog = document.getElementById("task-page") as HTMLDialogElement;
   const title = el("name") as HTMLTextAreaElement;
   const done = el("done") as HTMLInputElement;
+  const picker = el("date") as HTMLInputElement;
+  const move = el("move") as HTMLButtonElement;
+  const postpone = el("tomorrow") as HTMLButtonElement;
   const body = el("body"),
     tools = el("format"),
     status = el("status");
@@ -50,19 +55,21 @@ export function taskPage(
       saving = false,
       closing = false,
       loaded = false;
+    let targetDate = "", failedMove = false;
+    function lock(locked: boolean) {
+      title.disabled = done.disabled = picker.disabled = move.disabled =
+        postpone.disabled = el("frame").inert = locked;
+    }
     let original = "",
       draft = "";
     // Opening and closing a page must not normalize an untouched Notion title.
     const currentName = () =>
       title.value === task.name ? task.name : title.value.trim();
+    function hasEdits() {
+      return draft !== original || currentName() !== task.name || done.checked !== task.done;
+    }
     function pending() {
-      return (
-        saving ||
-        (loaded &&
-          (draft !== original ||
-            currentName() !== task.name ||
-            done.checked !== task.done))
-      );
+      return saving || !!targetDate || (loaded && hasEdits());
     }
     function guard(e: BeforeUnloadEvent) {
       if (pending()) e.preventDefault();
@@ -77,6 +84,9 @@ export function taskPage(
     }
     function fail(error: unknown) {
       closing = false;
+      failedMove = !!targetDate;
+      targetDate = "";
+      if (loaded) lock(false);
       status.textContent = loaded ? "Not saved" : "Could not load";
       el("error").textContent =
         error instanceof Error ? error.message : "Please try again.";
@@ -122,6 +132,15 @@ export function taskPage(
           task.hasBody = !!original.trim();
           if (saveDemo) task.remark = original;
         }
+        // Finish edits against the original Diary before changing the relation.
+        if (targetDate && !hasEdits()) {
+          status.textContent = "Moving…";
+          if (!saveDemo) await send("move", { targetDate });
+          moved(task, targetDate);
+          saveDemo?.();
+          close();
+          return;
+        }
         saveDemo?.();
         status.textContent = saveDemo ? "Saved in this tab" : "Saved";
       } catch (e) {
@@ -155,13 +174,38 @@ export function taskPage(
         requestClose();
     };
     el("close").onclick = requestClose;
-    el("retry").onclick = () => (loaded ? void flush() : void open(task));
+    el("retry").onclick = () => {
+      if (!loaded) void open(task);
+      else if (failedMove && !move.hidden) move.click();
+      else void flush();
+    };
     el("discard").onclick = () => {
       if (!saving) close();
     };
     title.value = task.name;
     done.checked = task.done;
-    title.disabled = done.disabled = true;
+    lock(true);
+    picker.value = date;
+    move.hidden = true;
+    postpone.hidden = date === tomorrow();
+    picker.oninput = () => {
+      move.hidden = !picker.value || picker.value === date;
+    };
+    function moveTo(value: string) {
+      if (!value || value === date || targetDate) return;
+      failedMove = false;
+      targetDate = value;
+      lock(true);
+      void flush();
+    }
+    move.onclick = () => {
+      if (picker.reportValidity()) moveTo(picker.value);
+    };
+    postpone.onclick = () => {
+      picker.value = tomorrow();
+      move.hidden = picker.value === date;
+      moveTo(picker.value);
+    };
     title.oninput = () => {
       resize();
       schedule();
@@ -201,7 +245,7 @@ export function taskPage(
         true,
       );
       status.textContent = "Autosave on";
-      title.disabled = done.disabled = false;
+      lock(false);
       loaded = true;
       window.addEventListener("beforeunload", guard);
     } catch (e) {
