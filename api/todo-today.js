@@ -1,3 +1,5 @@
+import { allowLegacyDiary } from '../src/lib/diary-access.js';
+
 // Vercel Serverless Function - 获取今日 Todo
 const NOTION_TOKEN = process.env.NOTION_TOKEN;
 const TODO_DATABASE_ID = '2e9223bbe551802596d9e26ecbd7e248';
@@ -28,6 +30,7 @@ function parseProperties(properties, date) {
 }
 
 export default async function handler(req, res) {
+  if (!allowLegacyDiary(req, res)) return;
   if (req.method !== 'GET') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
@@ -60,7 +63,6 @@ export default async function handler(req, res) {
     // 今天有记录且备注非全空，直接返回
     const notesEmpty = !todo || (!todo.pushupNote && !todo.squatNote && !todo.pullupNote && !todo.standingNote && !todo.ecNote);
     if (todo && !notesEmpty) {
-      res.setHeader('Cache-Control', 'no-cache');
       return res.status(200).json(todo);
     }
 
@@ -78,7 +80,6 @@ export default async function handler(req, res) {
     );
 
     if (!latestResponse.ok) {
-      res.setHeader('Cache-Control', 'no-cache');
       return res.status(200).json(todo);
     }
 
@@ -89,13 +90,11 @@ export default async function handler(req, res) {
       : latestData.results;
 
     if (pastResults.length === 0) {
-      res.setHeader('Cache-Control', 'no-cache');
       return res.status(200).json(todo);
     }
 
     const latest = parseProperties(pastResults[0].properties, date);
 
-    res.setHeader('Cache-Control', 'no-cache');
     return res.status(200).json({
       ...(todo || { date, weight: undefined, remark: undefined, momo: false, pushup: 0, squat: 0, pullup: 0, standing: 0, ec: 0 }),
       pushupNote: latest.pushupNote,

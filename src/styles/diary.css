@@ -1,0 +1,582 @@
+body:has(.journal) {
+  background: #f6f8fc;
+}
+.journal {
+  max-width: 1000px;
+  margin: auto;
+  color: #192c49;
+  --blue: #2563df;
+}
+.journal [hidden] {
+  display: none;
+}
+.journal .line,
+.datebar,
+.journal form,
+.kg,
+.task,
+.record {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+}
+.journal .line {
+  justify-content: space-between;
+}
+.journal h1,
+.journal h2 {
+  margin: 0;
+  color: inherit;
+}
+.journal h1 {
+  font-size: 30px;
+}
+.journal h2 {
+  font-size: 17px;
+}
+.journal a,
+.journal strong {
+  color: var(--blue);
+  font-size: 14px;
+}
+.journal small,
+.record {
+  color: #62738c;
+}
+.journal button,
+.journal input,
+.journal textarea {
+  font: inherit;
+  border: 1px solid #dbe3ef;
+  border-radius: 10px;
+  padding: 10px 13px;
+  background: white;
+  color: inherit;
+  min-width: 0;
+}
+.journal button {
+  cursor: pointer;
+  font-size: 14px;
+  padding: 8px 14px;
+  font-weight: 500;
+}
+.journal button:hover,
+.record:hover {
+  border-color: #93b9ff;
+  background: #f0f6ff;
+  text-decoration: none;
+}
+.journal button:disabled {
+  opacity: 0.45;
+  cursor: default;
+}
+.journal .datebar {
+  justify-content: flex-start;
+  margin: 18px 0;
+  flex-wrap: wrap;
+  gap: 8px;
+}
+#prev,
+#next {
+  font-size: 24px;
+  line-height: 22px;
+}
+#calendar {
+  position: relative;
+  font-weight: 600;
+  margin: 0 6px;
+}
+#date {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  opacity: 0;
+  cursor: pointer;
+}
+#date::-webkit-calendar-picker-indicator {
+  position: absolute;
+  inset: 0;
+  width: 100%;
+  height: 100%;
+  cursor: pointer;
+}
+#calendar:focus-within {
+  outline: 2px solid var(--blue);
+}
+#sync {
+  margin-left: auto;
+}
+.columns {
+  display: grid;
+  grid-template-columns: 1.25fr 1fr;
+  gap: 20px;
+  align-items: start;
+}
+.paper,
+.journal .record {
+  background: white;
+  border: 1px solid #e1e7f0;
+  box-shadow: 0 3px 12px #25447806;
+  border-radius: 18px;
+  padding: 24px;
+  min-width: 0;
+}
+#count {
+  background: #ecf4ff;
+  padding: 3px 12px;
+  border-radius: 20px;
+}
+#progress {
+  display: block;
+  width: 100%;
+  height: 6px;
+  border: 0;
+  border-radius: 6px;
+  overflow: hidden;
+  margin: 15px 0 8px;
+  appearance: none;
+  background: #e9eff8;
+  accent-color: var(--blue);
+}
+#progress::-webkit-progress-bar {
+  background: #e9eff8;
+}
+#progress::-webkit-progress-value {
+  background: var(--blue);
+  border-radius: 6px;
+  transition: width 0.2s;
+}
+.task {
+  padding: 6px 0;
+  gap: 10px;
+  border-bottom: 1px solid #edf1f7;
+  overflow-wrap: anywhere;
+}
+.task input {
+  width: 17px;
+  height: 17px;
+  padding: 0;
+  flex: none;
+  accent-color: var(--blue);
+  cursor: pointer;
+}
+.task input:checked + .task-name {
+  text-decoration: line-through;
+  color: #77869c;
+}
+#create {
+  margin-top: 18px;
+}
+#name {
+  flex: 1;
+  width: 0;
+}
+#create button {
+  background: var(--blue);
+  color: white;
+  padding: 11px 18px;
+  border-color: transparent;
+}
+.daily-fields {
+  container-type: inline-size;
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 8px 12px;
+  margin: 12px 0 16px;
+  border-radius: 10px;
+  background: #f5f8fc;
+  font-size: 14px;
+  white-space: nowrap;
+}
+.daily-fields .kg {
+  gap: 5px;
+}
+.kg span {
+  font-size: 12px;
+  color: #62738c;
+}
+.kg input {
+  width: 58px;
+  padding: 5px 2px;
+  appearance: textfield;
+  text-align: center;
+  font-size: 16px;
+  font-weight: 600;
+  border-radius: 7px;
+}
+.kg input::-webkit-inner-spin-button,
+.kg input::-webkit-outer-spin-button {
+  appearance: none;
+  margin: 0;
+}
+.habits {
+  flex: 1;
+  display: grid;
+  grid-template-columns: repeat(2, auto);
+  justify-content: space-between;
+  border-left: 1px solid #dbe3ef;
+  padding-left: 14px;
+}
+.habits label {
+  display: flex;
+  align-items: center;
+  gap: 5px;
+  cursor: pointer;
+  min-height: 32px;
+}
+.habits input {
+  width: 16px;
+  height: 16px;
+  accent-color: var(--blue);
+  cursor: pointer;
+  padding: 0;
+}
+.habits label:has(:checked) {
+  color: var(--blue);
+}
+@container (max-width:460px) {
+  .habits {
+    grid-template-columns: repeat(2, 1fr);
+    gap: 0 8px;
+  }
+}
+@container (max-width:345px) {
+  .daily-fields .kg {
+    flex-direction: column;
+    gap: 1px;
+  }
+  .habits {
+    padding-left: 8px;
+    font-size: 12px;
+  }
+}
+@container (max-width:255px) {
+  .habits {
+    grid-template-columns: 1fr;
+  }
+}
+#recent,
+#more {
+  margin-top: 28px;
+}
+.journal .record {
+  padding: 16px 20px;
+  border-radius: 12px;
+  margin-top: 10px;
+  color: #52657e;
+  flex-wrap: wrap;
+  gap: 8px 18px;
+}
+.record b {
+  color: #192c49;
+}
+.record strong {
+  margin-left: auto;
+}
+.record span {
+  width: 100%;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+.record .summary {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+#problem,
+#demo,
+#tasks p {
+  padding: 12px 14px;
+  border-radius: 10px;
+  font-size: 14px;
+  background: #ebf2ff;
+  margin: 14px 0;
+}
+#problem {
+  background: #fff1e9;
+  color: #923d19;
+}
+@media (max-width: 720px) {
+  .columns {
+    grid-template-columns: 1fr;
+    gap: 14px;
+  }
+  .paper {
+    padding: 18px;
+  }
+  .journal h1 {
+    font-size: 25px;
+  }
+  .journal .datebar {
+    font-size: 14px;
+    gap: 5px;
+  }
+  .journal .datebar button {
+    padding: 7px 10px;
+  }
+  #sync {
+    width: 100%;
+    margin-top: 4px;
+  }
+}
+#format button {
+  padding: 4px 10px;
+  border: 0;
+  border-radius: 6px;
+  background: transparent;
+  color: #546780;
+  font-size: 13px;
+}
+#format button[aria-pressed="true"] {
+  background: white;
+  color: var(--blue);
+  box-shadow: 0 1px 4px #43577a20;
+}
+.md-frame {
+  border: 1px solid #dbe3ef;
+  border-radius: 12px;
+  overflow: hidden;
+}
+.md-frame:focus-within {
+  border-color: #6397ef;
+  box-shadow: 0 0 0 3px #eaf2ff;
+}
+#format:not([hidden]) {
+  display: flex;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 6px;
+  background: #f7f9fd;
+  border-bottom: 1px solid #e6ebf5;
+  gap: 2px;
+}
+#format button {
+  min-width: 29px;
+  min-height: 30px;
+  padding: 4px 6px;
+  font-weight: 600;
+}
+#format button:hover {
+  background: #e2ecfe;
+  color: var(--blue);
+}
+#format button:nth-child(4) {
+  font-weight: 900;
+}
+#format button:nth-child(5) {
+  font-style: italic;
+  font-family: serif;
+}
+#format button:nth-child(6) {
+  text-decoration: line-through;
+}
+#remark.markdown,
+.diary-prose {
+  padding: 16px;
+  min-height: 240px;
+  outline: none;
+  font-size: 16px;
+  cursor: text;
+  white-space: pre-wrap;
+}
+.diary-prose .ProseMirror-separator {
+  display: inline !important;
+  width: 0;
+  height: 0;
+  margin: 0;
+}
+#remark.empty .diary-prose:not(:focus) > p:only-child::before {
+  content: "Write about your day. Type ### and a space for a heading.";
+  color: #8592a6;
+  float: left;
+  height: 0;
+  pointer-events: none;
+}
+.diary-prose ul[data-type="taskList"] {
+  list-style: none;
+  padding: 0;
+}
+.diary-prose ul[data-type="taskList"] > li {
+  display: flex;
+  gap: 9px;
+}
+.diary-prose li > label {
+  margin: 0;
+  display: flex;
+  align-items: flex-start;
+  padding-top: 6px;
+}
+.diary-prose li > div {
+  flex: 1;
+  min-width: 0;
+}
+.diary-prose input[type="checkbox"] {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--blue);
+  cursor: pointer;
+}
+.diary-prose a {
+  font-size: inherit;
+  text-decoration: underline;
+}
+.diary-prose .ProseMirror-selectednode {
+  outline: 2px solid #6397ef;
+}
+.markdown,
+.record .summary {
+  width: 100%;
+  overflow-wrap: anywhere;
+  min-width: 0;
+}
+.markdown {
+  color: #25364e;
+  line-height: 1.8;
+  font-weight: 400;
+  overflow-x: auto;
+}
+.markdown :is(h1, h2, h3, h4, h5, h6) {
+  margin: 1em 0 0.4em;
+  font-weight: 650;
+  line-height: 1.4;
+}
+.markdown h1 {
+  font-size: 1.55em;
+}
+.markdown h2 {
+  font-size: 1.35em;
+}
+.markdown h3 {
+  font-size: 1.15em;
+}
+.markdown p {
+  white-space: pre-wrap;
+  margin: 0 0 0.8em;
+}
+.markdown:not(.diary-prose) li p {
+  display: inline;
+  margin: 0;
+}
+.markdown :is(ul, ol) {
+  padding-left: 1.45em;
+  margin: 0.4em 0;
+}
+.markdown .check-item {
+  list-style: none;
+  margin-left: -1.3em;
+}
+.markdown blockquote {
+  border-left: 3px solid #8caeed;
+  padding-left: 12px;
+  color: #536783;
+}
+.markdown :is(code, pre) {
+  background: #eef2f8;
+  border-radius: 5px;
+  padding: 2px 5px;
+}
+.markdown pre {
+  padding: 12px;
+  overflow: auto;
+}
+.markdown strong {
+  font-size: inherit;
+  color: inherit;
+  margin: 0;
+}
+.markdown :first-child {
+  margin-top: 0;
+}
+.markdown :last-child {
+  margin-bottom: 0;
+}
+.markdown td {
+  border: 1px solid #dbe3ef;
+  padding: 4px 8px;
+}
+
+.task button {
+  border: 0;
+  background: transparent;
+  padding: 0;
+}
+.task .task-name {
+  flex: 1;
+  min-width: 0;
+  text-align: left;
+  white-space: pre-wrap;
+  overflow-wrap: anywhere;
+  font-size: 14px;
+  line-height: 1.55;
+  font-weight: 400;
+  padding: 6px 0;
+  border-radius: 3px;
+}
+.task .task-name:hover {
+  color: var(--blue);
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.task .delete {
+  flex: 0 0 30px;
+  height: 30px;
+  font-size: 15px;
+  font-weight: 400;
+  color: #77869c;
+  line-height: 1;
+}
+.task .delete:hover,
+.task .delete:focus-visible {
+  background: #eff3f8;
+  color: #374860;
+}
+#count {
+  font-size: 12px;
+}
+#name {
+  font-size: 14px;
+}
+#task-dialog {
+  margin: auto;
+  border: 0;
+  border-radius: 16px;
+  width: min(410px, 92vw);
+  padding: 24px;
+  color: inherit;
+  box-shadow: 0 16px 60px #142b5330;
+}
+#task-dialog::backdrop {
+  background: #14243e55;
+}
+#task-form {
+  display: grid;
+  gap: 16px;
+  grid-template-columns: minmax(0, 1fr);
+}
+#task-form textarea {
+  resize: vertical;
+  width: 100%;
+}
+#task-form p {
+  margin: 0;
+  overflow-wrap: anywhere;
+  white-space: pre-wrap;
+}
+#task-error {
+  color: #a12631;
+}
+.task-buttons {
+  display: flex;
+  justify-content: flex-end;
+  gap: 10px;
+}
+#task-confirm {
+  background: var(--blue);
+  border: 0;
+  color: white;
+}
+#task-confirm.danger {
+  background: #bd3041;
+}

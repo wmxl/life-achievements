@@ -335,3 +335,11 @@ MIT License
 ---
 
 ⭐ 如果这个项目对你有帮助，请给它一个 Star！
+
+## Diary 打卡
+
+本机运行 `npm run dev`，打开 `http://localhost:4321/todo`。使用 `/todo?demo=1` 可以在当前标签页体验，不会写入 Notion。真实模式使用 `NOTION_TOKEN`，对应的集成需要连接 Diary 和 Diary Tasks 两张表。正文保存在 Diary 页面里，任务通过 Diary 关联。
+
+部署前在 Vercel 的目标环境设置独立的随机密码 `DIARY_PASSWORD`，并确保已配置 `NOTION_TOKEN`。线上通过 HTTPS 打开打卡页时，浏览器会要求登录，用户名为 `diary`。请勿使用 Notion 账号密码或把凭证提交到 Git。未设置访问密码时，生产构建会拒绝访问打卡页面和接口。旧版 `/api/todo-*` 接口也需要同一凭证。
+
+运行 `node --test tests/*.test.js` 检查日记与任务逻辑，运行 `npm run build` 完成类型检查和生产构建。

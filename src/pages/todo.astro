@@ -1,734 +1,86 @@
 ---
-import Layout from '../layouts/Layout.astro';
+import Layout from '../layouts/Layout.astro'
+import '../styles/diary.css'
+import { diaryChecks, habitNames } from '../lib/diary-fields.js'
+import { diaryAccess } from '../lib/diary-access.js'
+const denied = diaryAccess(Astro.request, import.meta.env.DEV)
+if (denied) return denied
+Astro.response.headers.set('Cache-Control', 'private, no-store')
 ---
-
-<Layout title="每日打卡">
-  <div class="todo-container">
-    <h1>📋 今日打卡</h1>
-    <p class="date-display" id="dateDisplay"></p>
-
-    <div class="loading" id="loading">加载中...</div>
-
-    <form id="todoForm" style="display: none;">
-      <section class="today-card">
-        <div class="today-grid">
-          <div class="status-block">
-            <div class="form-group">
-              <label for="weight">体重 (kg)：</label>
-              <input type="number" id="weight" step="0.1" placeholder="例如：65.5" />
-            </div>
-            <div class="form-group">
-              <label for="remark">备注：</label>
-              <textarea id="remark" rows="3" placeholder="今天的状态如何？"></textarea>
-            </div>
-          </div>
-
-          <div class="checklist-block">
-            <div class="checkbox-group">
-              <label>
-                <input type="checkbox" id="momo" />
-                <span>墨墨背单词</span>
-              </label>
-            </div>
-            <div class="number-group">
-              <div class="number-group-row">
-                <label for="pushup">俯卧撑</label>
-                <input type="text" id="pushupNote" class="exercise-note" placeholder="备注" />
-                <div class="number-input-row">
-                  <button type="button" class="count-btn" data-target="pushup" data-delta="-1">−</button>
-                  <input type="number" id="pushup" min="0" value="0" />
-                  <button type="button" class="count-btn" data-target="pushup" data-delta="1">+</button>
-                  <span class="unit">组</span>
-                </div>
-              </div>
-            </div>
-            <div class="number-group">
-              <div class="number-group-row">
-                <label for="squat">深蹲</label>
-                <input type="text" id="squatNote" class="exercise-note" placeholder="备注" />
-                <div class="number-input-row">
-                  <button type="button" class="count-btn" data-target="squat" data-delta="-1">−</button>
-                  <input type="number" id="squat" min="0" value="0" />
-                  <button type="button" class="count-btn" data-target="squat" data-delta="1">+</button>
-                  <span class="unit">组</span>
-                </div>
-              </div>
-            </div>
-            <div class="number-group">
-              <div class="number-group-row">
-                <label for="pullup">抓杠</label>
-                <input type="text" id="pullupNote" class="exercise-note" placeholder="备注" />
-                <div class="number-input-row">
-                  <button type="button" class="count-btn" data-target="pullup" data-delta="-1">−</button>
-                  <input type="number" id="pullup" min="0" value="0" />
-                  <button type="button" class="count-btn" data-target="pullup" data-delta="1">+</button>
-                  <span class="unit">次</span>
-                </div>
-              </div>
-            </div>
-            <div class="number-group">
-              <div class="number-group-row">
-                <label for="standing">站桩</label>
-                <input type="text" id="standingNote" class="exercise-note" placeholder="备注" />
-                <div class="number-input-row">
-                  <button type="button" class="count-btn" data-target="standing" data-delta="-1">−</button>
-                  <input type="number" id="standing" min="0" value="0" />
-                  <button type="button" class="count-btn" data-target="standing" data-delta="1">+</button>
-                  <span class="unit">组</span>
-                </div>
-              </div>
-            </div>
-            <div class="number-group">
-              <div class="number-group-row">
-                <label for="ec">EC</label>
-                <input type="text" id="ecNote" class="exercise-note" placeholder="备注" />
-                <div class="number-input-row">
-                  <button type="button" class="count-btn" data-target="ec" data-delta="-1">−</button>
-                  <input type="number" id="ec" min="0" value="0" />
-                  <button type="button" class="count-btn" data-target="ec" data-delta="1">+</button>
-                  <span class="unit">组</span>
-                </div>
-              </div>
-            </div>
+<Layout english title="Daily Check-in">
+  <div class="journal">
+    <div class="line">
+      <h1>Daily Check-in</h1>
+      <a id="archive" href="/todo-history">History →</a>
+    </div>
+    <div class="line datebar">
+      <button id="prev" aria-label="Previous day">‹</button>
+      <label id="calendar"><span id="day"></span><input type="date" id="date" aria-label="Choose date"/></label>
+      <button id="next" aria-label="Next day">›</button>
+      <button id="today">Today</button>
+      <small role="status" id="sync"></small>
+    </div>
+    <div id="demo" hidden>Demo · Changes stay in this tab. <a href="/todo">Connect to Notion</a></div>
+    <div id="problem" role="alert" hidden>
+      <span id="message"></span> <button id="retry">Retry</button>
+      {import.meta.env.DEV && <a href="/todo?demo=1">Try demo</a>}
+    </div>
+    <div class="columns" id="editor" hidden>
+      <section class="paper notes">
+        <div class="line"><h2>Diary</h2><small>Autosave on</small></div>
+        <div class="daily-fields" role="group" aria-label="Daily habits">
+          <label class="kg">Weight
+            <input id="weight" type="number" min="0.01" max="999" step="any" inputmode="decimal"/>
+            <span>kg</span>
+          </label>
+          <div class="habits">
+            {diaryChecks.map(field => (
+              <label><input type="checkbox" id={field} />{habitNames[field]}</label>
+            ))}
           </div>
         </div>
+        <small id="readonly" hidden>Edit this entry in Notion to preserve embedded content and formatting.</small>
+        <div class="md-frame">
+          <div id="format" role="group" aria-label="Formatting">
+            {[
+              ['# ','H1','Heading 1'],['## ','H2','Heading 2'],['### ','H3','Heading 3'],
+              ['**','B','Bold'],['*','I','Italic'],['~~','S','Strikethrough'],
+              ['- ','• ≡','Bulleted list'],['1. ','1. ≡','Numbered list'],['- [ ] ','☑','Checklist'],
+              ['> ','❝','Quote'],['`','‹›','Inline code'],['link','Link','Insert link']
+            ].map(([mark,label,title])=><button data-mark={mark} title={title} aria-label={title}>{label}</button>)}
+          </div>
+          <div id="remark"></div>
+        </div>
       </section>
-    </form>
-
-    <section class="history-section" id="recentHistorySection" style="display: none;">
-      <div class="history-title">最近 6 天</div>
-      <div class="history-list" id="recentHistoryList"></div>
-      <div class="history-footer">
-        <a href="/todo-history" class="btn-secondary small">查看更多</a>
-      </div>
+      <section class="paper">
+        <div class="line"><h2>Tasks</h2><strong id="count"></strong></div>
+        <progress id="progress" max="1" value="0"></progress>
+        <div id="tasks"></div>
+        <form id="create">
+          <input id="name" aria-label="New task" placeholder="Add a task…" maxlength="300" required autocomplete="off"/>
+          <button>Add</button>
+        </form>
+      </section>
+    </div>
+    <dialog id="task-dialog" aria-labelledby="task-title">
+      <form id="task-form">
+        <h2 id="task-title"></h2>
+        <textarea id="task-title-input" aria-label="Task name" rows="3" maxlength="300" required></textarea>
+        <p id="task-warning" hidden></p>
+        <p id="task-error" role="alert" hidden></p>
+        <div class="task-buttons">
+          <button type="button" id="task-cancel">Cancel</button>
+          <button type="submit" id="task-confirm"></button>
+        </div>
+      </form>
+    </dialog>
+    <section id="recent" hidden>
+      <div class="line"><h2>Recent entries</h2></div>
+      <div id="days"></div>
     </section>
-
-    <div class="error-message" id="errorMessage" style="display: none;"></div>
-    <div class="success-message" id="successMessage" style="display: none;">已自动保存</div>
   </div>
 </Layout>
-
 <script>
-  // 获取今天的日期 YYYY-MM-DD
-  function getTodayDate() {
-    const today = new Date();
-    const year = today.getFullYear();
-    const month = String(today.getMonth() + 1).padStart(2, '0');
-    const day = String(today.getDate()).padStart(2, '0');
-    return `${year}-${month}-${day}`;
-  }
-
-  // 格式化日期显示
-  function formatDateDisplay(dateStr: string) {
-    const date = new Date(dateStr);
-    const weekdays = ['周日', '周一', '周二', '周三', '周四', '周五', '周六'];
-    const weekday = weekdays[date.getDay()];
-    return `${dateStr} ${weekday}`;
-  }
-
-  // 加载今日数据
-  async function loadTodayTodo() {
-    const loading = document.getElementById('loading');
-    const form = document.getElementById('todoForm') as HTMLFormElement;
-    const errorMessage = document.getElementById('errorMessage');
-    const dateDisplay = document.getElementById('dateDisplay');
-
-    const today = activeDate;
-
-    if (dateDisplay) {
-      dateDisplay.textContent = formatDateDisplay(today);
-    }
-
-    try {
-      const response = await fetch(`/api/todo-today?date=${today}`);
-      const data = await response.json();
-
-      if (loading) loading.style.display = 'none';
-      if (form) form.style.display = 'block';
-
-      if (data) {
-        (document.getElementById('weight') as HTMLInputElement).value = data.weight || '';
-        (document.getElementById('remark') as HTMLTextAreaElement).value = data.remark || '';
-        (document.getElementById('momo') as HTMLInputElement).checked = data.momo || false;
-        (document.getElementById('pushup') as HTMLInputElement).value = String(data.pushup ?? 0);
-        (document.getElementById('squat') as HTMLInputElement).value = String(data.squat ?? 0);
-        (document.getElementById('pullup') as HTMLInputElement).value = String(data.pullup ?? 0);
-        (document.getElementById('standing') as HTMLInputElement).value = String(data.standing ?? 0);
-        (document.getElementById('ec') as HTMLInputElement).value = String(data.ec ?? 0);
-        (document.getElementById('pushupNote') as HTMLInputElement).value = data.pushupNote || '';
-        (document.getElementById('squatNote') as HTMLInputElement).value = data.squatNote || '';
-        (document.getElementById('pullupNote') as HTMLInputElement).value = data.pullupNote || '';
-        (document.getElementById('standingNote') as HTMLInputElement).value = data.standingNote || '';
-        (document.getElementById('ecNote') as HTMLInputElement).value = data.ecNote || '';
-      }
-
-      dataReady = true;
-      lastSavedPayload = JSON.stringify(buildTodoData());
-    } catch (error) {
-      console.error('加载数据失败:', error);
-      if (loading) loading.style.display = 'none';
-      if (errorMessage) {
-        errorMessage.textContent = '加载数据失败，请刷新页面重试';
-        errorMessage.style.display = 'block';
-      }
-    }
-  }
-
-  let lastSavedPayload = '';
-  let isSaving = false;
-  let dataReady = false;
-  let activeDate = getTodayDate();
-
-  function resetForm() {
-    (document.getElementById('weight') as HTMLInputElement).value = '';
-    (document.getElementById('remark') as HTMLTextAreaElement).value = '';
-    (document.getElementById('momo') as HTMLInputElement).checked = false;
-    (document.getElementById('pushup') as HTMLInputElement).value = '0';
-    (document.getElementById('squat') as HTMLInputElement).value = '0';
-    (document.getElementById('pullup') as HTMLInputElement).value = '0';
-    (document.getElementById('standing') as HTMLInputElement).value = '0';
-    (document.getElementById('ec') as HTMLInputElement).value = '0';
-    (document.getElementById('pushupNote') as HTMLInputElement).value = '';
-    (document.getElementById('squatNote') as HTMLInputElement).value = '';
-    (document.getElementById('pullupNote') as HTMLInputElement).value = '';
-    (document.getElementById('standingNote') as HTMLInputElement).value = '';
-    (document.getElementById('ecNote') as HTMLInputElement).value = '';
-  }
-
-  function syncDateIfNeeded() {
-    const currentDate = getTodayDate();
-    if (currentDate === activeDate) return;
-
-    activeDate = currentDate;
-    dataReady = false;
-    lastSavedPayload = '';
-
-    const loading = document.getElementById('loading');
-    const form = document.getElementById('todoForm') as HTMLFormElement;
-    if (loading) loading.style.display = 'block';
-    if (form) form.style.display = 'none';
-    resetForm();
-    void loadTodayTodo();
-  }
-
-  function buildTodoData() {
-    return {
-      date: activeDate,
-      weight: parseFloat((document.getElementById('weight') as HTMLInputElement).value) || undefined,
-      remark: (document.getElementById('remark') as HTMLTextAreaElement).value || undefined,
-      momo: (document.getElementById('momo') as HTMLInputElement).checked,
-      pushup: parseInt((document.getElementById('pushup') as HTMLInputElement).value) || 0,
-      squat: parseInt((document.getElementById('squat') as HTMLInputElement).value) || 0,
-      pullup: parseInt((document.getElementById('pullup') as HTMLInputElement).value) || 0,
-      standing: parseInt((document.getElementById('standing') as HTMLInputElement).value) || 0,
-      ec: parseInt((document.getElementById('ec') as HTMLInputElement).value) || 0,
-      pushupNote: (document.getElementById('pushupNote') as HTMLInputElement).value || '',
-      squatNote: (document.getElementById('squatNote') as HTMLInputElement).value || '',
-      pullupNote: (document.getElementById('pullupNote') as HTMLInputElement).value || '',
-      standingNote: (document.getElementById('standingNote') as HTMLInputElement).value || '',
-      ecNote: (document.getElementById('ecNote') as HTMLInputElement).value || '',
-    };
-  }
-
-  // 保存数据
-  async function saveTodo() {
-    const successMessage = document.getElementById('successMessage');
-    const errorMessage = document.getElementById('errorMessage');
-
-    if (!dataReady || isSaving) return;
-    syncDateIfNeeded();
-    if (!dataReady || isSaving) return;
-    const todoData = buildTodoData();
-    const payload = JSON.stringify(todoData);
-    if (payload === lastSavedPayload) return;
-
-    try {
-      isSaving = true;
-      const response = await fetch('/api/todo-update', {
-        method: 'POST',
-        headers: {
-          'Content-Type': 'application/json',
-        },
-        body: payload,
-      });
-
-      if (response.ok) {
-        lastSavedPayload = payload;
-        if (successMessage) {
-          successMessage.style.display = 'block';
-          setTimeout(() => {
-            successMessage.style.display = 'none';
-          }, 3000);
-        }
-      } else {
-        throw new Error('保存失败');
-      }
-    } catch (error) {
-      console.error('保存失败:', error);
-      if (errorMessage) {
-        errorMessage.textContent = '保存失败，请重试';
-        errorMessage.style.display = 'block';
-      }
-    } finally {
-      isSaving = false;
-    }
-  }
-
-  async function loadRecentHistory() {
-    const section = document.getElementById('recentHistorySection');
-    const list = document.getElementById('recentHistoryList');
-    if (!list) return;
-
-    try {
-      const response = await fetch('/api/todo-history?limit=10');
-      const data = await response.json();
-      const today = getTodayDate();
-      const recent = Array.isArray(data)
-        ? data.filter((item: any) => item?.date && item.date !== today).slice(0, 6)
-        : [];
-
-      if (recent.length > 0) {
-        list.innerHTML = recent
-          .map((item: any) => `
-            <div class="history-item">
-              <div class="history-header">
-                <h3>${formatDateDisplay(item.date)}</h3>
-              </div>
-
-              <div class="checklist">
-                <div class="check-item ${item.momo ? 'checked' : ''}">
-                  <span class="icon">${item.momo ? '✅' : '⬜'}</span>
-                  <span>墨墨背单词</span>
-                </div>
-                <div class="check-item ${item.pushup > 0 ? 'checked' : ''}">
-                  <span class="icon">${item.pushup > 0 ? '✅' : '⬜'}</span>
-                  <span>俯卧撑 ${item.pushup > 0 ? `×${item.pushup}` : ''}</span>
-                  ${item.pushupNote ? `<span class="exercise-note-tag">${item.pushupNote}</span>` : ''}
-                </div>
-                <div class="check-item ${item.squat > 0 ? 'checked' : ''}">
-                  <span class="icon">${item.squat > 0 ? '✅' : '⬜'}</span>
-                  <span>深蹲 ${item.squat > 0 ? `×${item.squat}` : ''}</span>
-                  ${item.squatNote ? `<span class="exercise-note-tag">${item.squatNote}</span>` : ''}
-                </div>
-                <div class="check-item ${item.pullup > 0 ? 'checked' : ''}">
-                  <span class="icon">${item.pullup > 0 ? '✅' : '⬜'}</span>
-                  <span>抓杠 ${item.pullup > 0 ? `×${item.pullup}` : ''}</span>
-                  ${item.pullupNote ? `<span class="exercise-note-tag">${item.pullupNote}</span>` : ''}
-                </div>
-                <div class="check-item ${item.standing > 0 ? 'checked' : ''}">
-                  <span class="icon">${item.standing > 0 ? '✅' : '⬜'}</span>
-                  <span>站桩 ${item.standing > 0 ? `×${item.standing}` : ''}</span>
-                  ${item.standingNote ? `<span class="exercise-note-tag">${item.standingNote}</span>` : ''}
-                </div>
-                <div class="check-item ${item.ec > 0 ? 'checked' : ''}">
-                  <span class="icon">${item.ec > 0 ? '✅' : '⬜'}</span>
-                  <span>EC ${item.ec > 0 ? `×${item.ec}` : ''}</span>
-                  ${item.ecNote ? `<span class="exercise-note-tag">${item.ecNote}</span>` : ''}
-                </div>
-              </div>
-
-              ${item.weight ? `<span class="weight-badge">⚖️ ${item.weight} kg</span>` : ''}
-              ${item.remark ? `<p class="remark">${item.remark}</p>` : ''}
-            </div>
-          `)
-          .join('');
-
-        if (section) section.style.display = 'block';
-      } else {
-        list.innerHTML = '<div class="history-empty">暂无记录</div>';
-        if (section) section.style.display = 'block';
-      }
-    } catch (error) {
-      console.error('加载历史失败:', error);
-      list.innerHTML = '<div class="history-empty">加载失败</div>';
-      if (section) section.style.display = 'block';
-    }
-  }
-
-  // 页面加载时执行
-  document.addEventListener('DOMContentLoaded', () => {
-    loadTodayTodo();
-    loadRecentHistory();
-    setInterval(saveTodo, 2000);
-    setInterval(syncDateIfNeeded, 60 * 1000);
-
-    document.querySelectorAll('.count-btn').forEach((btn) => {
-      btn.addEventListener('click', () => {
-        const target = (btn as HTMLElement).dataset.target!;
-        const delta = parseInt((btn as HTMLElement).dataset.delta!);
-        const input = document.getElementById(target) as HTMLInputElement;
-        const newVal = Math.max(0, (parseInt(input.value) || 0) + delta);
-        input.value = String(newVal);
-        updateNumberInputDensity(input);
-      });
-    });
-
-    const numberInputs = ['pushup', 'squat', 'pullup', 'standing', 'ec']
-      .map((id) => document.getElementById(id))
-      .filter(Boolean) as HTMLInputElement[];
-
-    numberInputs.forEach((input) => {
-      updateNumberInputDensity(input);
-      input.addEventListener('input', () => updateNumberInputDensity(input));
-      input.addEventListener('change', () => updateNumberInputDensity(input));
-    });
-  });
-
-  function updateNumberInputDensity(input: HTMLInputElement) {
-    const raw = String(input.value ?? '');
-    const digits = raw.replace(/[^\d]/g, '').length;
-    input.classList.toggle('dense', digits >= 3);
-  }
+  import { start } from '../lib/journal'
+  start()
 </script>
-
-<style>
-  .todo-container {
-    max-width: 1280px;
-    margin: 0 auto;
-    padding: 2rem 1rem;
-  }
-
-  h1 {
-    color: var(--color-text);
-    margin-bottom: 0.5rem;
-    font-size: 2rem;
-  }
-
-  .date-display {
-    color: var(--color-text-secondary);
-    margin-bottom: 2rem;
-    font-size: 1.1rem;
-  }
-
-  .loading {
-    text-align: center;
-    padding: 2rem;
-    color: var(--color-text-secondary);
-  }
-
-  .today-card {
-    background: var(--color-bg-secondary);
-    padding: 1rem;
-    border-radius: var(--radius);
-    margin-bottom: 1.5rem;
-  }
-
-  .today-grid {
-    display: grid;
-    grid-template-columns: minmax(0, 1.1fr) minmax(0, 0.9fr);
-    gap: 1rem;
-  }
-
-  .form-group {
-    margin-bottom: 1rem;
-  }
-
-  label {
-    display: block;
-    margin-bottom: 0.5rem;
-    color: var(--color-text);
-    font-weight: 500;
-  }
-
-  input[type="number"],
-  textarea {
-    width: 100%;
-    padding: 0.6rem;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius);
-    font-size: 0.95rem;
-    font-family: inherit;
-  }
-
-  textarea {
-    resize: vertical;
-  }
-
-  .checkbox-group {
-    margin-bottom: 0.75rem;
-  }
-
-  .checkbox-group label {
-    display: flex;
-    align-items: center;
-    cursor: pointer;
-    padding: 0.6rem;
-    background: white;
-    border-radius: var(--radius);
-    transition: background 0.2s;
-  }
-
-  .checkbox-group label:hover {
-    background: #f9fafb;
-  }
-
-  input[type="checkbox"] {
-    width: 1.1rem;
-    height: 1.1rem;
-    margin-right: 0.6rem;
-    cursor: pointer;
-  }
-
-  .checkbox-group span {
-    font-size: 0.95rem;
-  }
-
-  .number-group {
-    margin-bottom: 0.75rem;
-  }
-
-  .number-group-row {
-    display: flex;
-    align-items: center;
-    justify-content: space-between;
-    padding: 0.6rem;
-    background: white;
-    border-radius: var(--radius);
-  }
-
-  .number-group-row label {
-    font-size: 0.95rem;
-    font-weight: 500;
-    color: var(--color-text);
-    margin-bottom: 0;
-    cursor: default;
-  }
-
-  .number-input-row {
-    display: flex;
-    align-items: center;
-    gap: 0.3rem;
-  }
-
-  .number-input-row input[type="number"] {
-    width: clamp(2.6rem, 6ch, 3.6rem);
-    min-width: 2.6rem;
-    text-align: center;
-    padding: 0.15rem 0.2rem;
-    font-size: 0.95rem;
-    font-weight: 600;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius);
-    font-variant-numeric: tabular-nums;
-  }
-
-  .number-input-row input[type="number"].dense {
-    font-size: 0.85rem;
-    padding: 0.12rem 0.15rem;
-  }
-
-  .count-btn {
-    width: 1.5rem;
-    height: 1.5rem;
-    border: 1px solid var(--color-border);
-    border-radius: var(--radius);
-    background: var(--color-bg-secondary);
-    font-size: 0.9rem;
-    cursor: pointer;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    transition: background 0.15s;
-    padding: 0;
-    line-height: 1;
-  }
-
-  .count-btn:hover {
-    background: var(--color-primary);
-    color: white;
-    border-color: var(--color-primary);
-  }
-
-  .unit {
-    font-size: 0.85rem;
-    color: var(--color-text-secondary);
-  }
-
-  .exercise-note {
-    flex: 1;
-    min-width: 0;
-    padding: 0.15rem 0.4rem;
-    font-size: 0.8rem;
-    color: var(--color-text-secondary);
-    border: none;
-    border-bottom: 1px dashed var(--color-border);
-    border-radius: 0;
-    background: transparent;
-    outline: none;
-    font-family: inherit;
-  }
-
-  .exercise-note:focus {
-    border-bottom-color: var(--color-primary);
-    color: var(--color-text);
-  }
-
-  .exercise-note::placeholder {
-    color: #ccc;
-  }
-
-  .btn-primary,
-  .btn-secondary {
-    padding: 0.7rem 1rem;
-    border: none;
-    border-radius: var(--radius);
-    font-size: 1rem;
-    font-weight: 600;
-    cursor: pointer;
-    transition: all 0.2s;
-    text-align: center;
-    text-decoration: none;
-    display: block;
-  }
-
-  .btn-primary {
-    background: var(--color-primary);
-    color: white;
-  }
-
-  .btn-primary:hover {
-    background: #2563eb;
-  }
-
-  .btn-secondary {
-    background: white;
-    color: var(--color-primary);
-    border: 2px solid var(--color-primary);
-  }
-
-  .btn-secondary:hover {
-    background: var(--color-bg-secondary);
-  }
-
-  .error-message,
-  .success-message {
-    padding: 1rem;
-    border-radius: var(--radius);
-    margin-top: 1rem;
-    text-align: center;
-  }
-
-  .error-message {
-    background: #fee;
-    color: #c00;
-  }
-
-  .success-message {
-    background: #efe;
-    color: #070;
-  }
-
-  .history-section {
-    margin-top: 2rem;
-  }
-
-  .history-title {
-    color: var(--color-text);
-    font-size: 1rem;
-    font-weight: 600;
-    margin-bottom: 0.75rem;
-  }
-
-  .history-list {
-    display: grid;
-    grid-template-columns: repeat(6, minmax(0, 1fr));
-    gap: 0.75rem;
-  }
-
-  .history-item {
-    background: var(--color-bg-secondary);
-    padding: 1.5rem;
-    border-radius: var(--radius);
-    border-left: 4px solid var(--color-primary);
-  }
-
-  .history-header {
-    display: flex;
-    justify-content: space-between;
-    align-items: center;
-    margin-bottom: 0.75rem;
-  }
-
-  .history-header h3 {
-    color: var(--color-text);
-    font-size: 1.2rem;
-    margin: 0;
-  }
-
-  .weight-badge {
-    background: var(--color-primary);
-    color: white;
-    padding: 0.25rem 0.75rem;
-    border-radius: 1rem;
-    font-size: 0.9rem;
-    display: inline-block;
-    margin-top: 0.75rem;
-  }
-
-  .remark {
-    color: var(--color-text-secondary);
-    margin-bottom: 1rem;
-    padding: 0.75rem;
-    background: white;
-    border-radius: var(--radius);
-    font-style: italic;
-  }
-
-  .checklist {
-    display: grid;
-    grid-template-columns: repeat(auto-fit, minmax(200px, 1fr));
-    gap: 0.5rem;
-  }
-
-  .check-item {
-    display: flex;
-    align-items: center;
-    padding: 0.5rem;
-    background: white;
-    border-radius: var(--radius);
-    font-size: 0.95rem;
-  }
-
-  .check-item.checked {
-    color: #059669;
-  }
-
-  .exercise-note-tag {
-    margin-left: auto;
-    font-size: 0.75rem;
-    color: #9ca3af;
-    white-space: nowrap;
-  }
-
-  .check-item .icon {
-    margin-right: 0.5rem;
-    font-size: 1.1rem;
-  }
-
-  .history-empty {
-    color: var(--color-text-secondary);
-    text-align: center;
-    padding: 0.75rem 0;
-  }
-
-  .history-footer {
-    margin-top: 1rem;
-    display: flex;
-    justify-content: flex-end;
-  }
-
-  .btn-secondary.small {
-    font-size: 0.95rem;
-    padding: 0.6rem 1.2rem;
-  }
-
-  @media (max-width: 640px) {
-    .today-grid {
-      grid-template-columns: 1fr;
-    }
-
-    .history-list {
-      grid-template-columns: 1fr;
-    }
-  }
-</style>

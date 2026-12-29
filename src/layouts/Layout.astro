@@ -3,27 +3,28 @@ import Header from '../components/Header.astro';
 
 interface Props {
   title: string;
+  english?: boolean;
 }
 
-const { title } = Astro.props;
+const { title, english = false } = Astro.props;
 ---
 
 <!doctype html>
-<html lang="zh-CN">
+<html lang={english ? 'en' : 'zh-CN'}>
   <head>
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="generator" content={Astro.generator} />
     <link rel="icon" href="/favicon.svg" type="image/svg+xml" />
-    <title>{title} - 我的成就展示</title>
+    <title>{title} - {english ? 'My Achievements' : '我的成就展示'}</title>
   </head>
   <body>
-    <Header />
+    <Header english={english} />
     <main>
       <slot />
     </main>
     <footer>
-      <p>© 2025 我的成就展示 | 基于 Astro 构建</p>
+      <p>© 2025 {english ? 'My Achievements | Built with Astro' : '我的成就展示 | 基于 Astro 构建'}</p>
     </footer>
   </body>
 </html>

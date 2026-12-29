@@ -1,8 +1,11 @@
+import { allowLegacyDiary } from '../src/lib/diary-access.js';
+
 // Vercel Serverless Function - 获取 Todo 历史记录
 const NOTION_TOKEN = process.env.NOTION_TOKEN;
 const TODO_DATABASE_ID = '2e9223bbe551802596d9e26ecbd7e248';
 
 export default async function handler(req, res) {
+  if (!allowLegacyDiary(req, res)) return;
   if (req.method !== 'GET') {
     return res.status(405).json({ error: 'Method not allowed' });
   }
@@ -67,7 +70,6 @@ export default async function handler(req, res) {
       }
     }
 
-    res.setHeader('Cache-Control', 's-maxage=60, stale-while-revalidate');
     return res.status(200).json(history);
   } catch (error) {
     console.error('Error fetching todo history:', error);
