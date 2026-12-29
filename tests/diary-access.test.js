@@ -4,14 +4,14 @@ import { diaryAccess } from "../src/lib/diary-access.js";
 
 test("only local development skips diary authentication", () => {
   const local = new Request("http://127.0.0.1:4321/todo");
-  const remote = new Request("https://example.org/api/diary");
+  const remote = new Request("https://example.org/todo/data");
   assert.equal(diaryAccess(local, true, ""), null);
   assert.equal(diaryAccess(local, false, "").status, 403);
   assert.equal(diaryAccess(remote, true, "").status, 403);
   assert.equal(diaryAccess(remote, false, "").status, 403);
 });
 test("page and API require the same credentials", () => {
-  for (const path of ["todo", "todo-history", "api/diary"]) {
+  for (const path of ["todo", "todo-history", "todo/data"]) {
     const url = "https://example.org/" + path;
     const request = (secret) =>
       new Request(url, {

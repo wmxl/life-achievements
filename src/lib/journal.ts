@@ -40,7 +40,7 @@ function node(tag: string, value: string) {
 }
 async function api(query: string, body?: object) {
   const res = await fetch(
-    "/api/diary" + query,
+    "/todo/data" + query,
     body
       ? {
           method: "POST",
