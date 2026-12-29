@@ -161,7 +161,7 @@ body:has(.journal) {
   accent-color: var(--blue);
   cursor: pointer;
 }
-.task input:checked + .task-name {
+.task input:checked + button.task-name {
   text-decoration: line-through;
   color: #77869c;
 }
@@ -321,7 +321,7 @@ body:has(.journal) {
     margin-top: 4px;
   }
 }
-#format button {
+:is(#format, #page-format) button {
   padding: 4px 10px;
   border: 0;
   border-radius: 6px;
@@ -329,7 +329,7 @@ body:has(.journal) {
   color: #546780;
   font-size: 13px;
 }
-#format button[aria-pressed="true"] {
+:is(#format, #page-format) button[aria-pressed="true"] {
   background: white;
   color: var(--blue);
   box-shadow: 0 1px 4px #43577a20;
@@ -343,7 +343,7 @@ body:has(.journal) {
   border-color: #6397ef;
   box-shadow: 0 0 0 3px #eaf2ff;
 }
-#format:not([hidden]) {
+:is(#format, #page-format):not([hidden]) {
   display: flex;
   align-items: center;
   flex-wrap: wrap;
@@ -352,27 +352,27 @@ body:has(.journal) {
   border-bottom: 1px solid #e6ebf5;
   gap: 2px;
 }
-#format button {
+:is(#format, #page-format) button {
   min-width: 29px;
   min-height: 30px;
   padding: 4px 6px;
   font-weight: 600;
 }
-#format button:hover {
+:is(#format, #page-format) button:hover {
   background: #e2ecfe;
   color: var(--blue);
 }
-#format button:nth-child(4) {
+:is(#format, #page-format) button:nth-child(4) {
   font-weight: 900;
 }
-#format button:nth-child(5) {
+:is(#format, #page-format) button:nth-child(5) {
   font-style: italic;
   font-family: serif;
 }
-#format button:nth-child(6) {
+:is(#format, #page-format) button:nth-child(6) {
   text-decoration: line-through;
 }
-#remark.markdown,
+:is(#remark, #page-body).markdown,
 .diary-prose {
   padding: 16px;
   min-height: 240px;
@@ -387,7 +387,7 @@ body:has(.journal) {
   height: 0;
   margin: 0;
 }
-#remark.empty .diary-prose:not(:focus) > p:only-child::before {
+:is(#remark, #page-body).empty .diary-prose:not(:focus) > p:only-child::before {
   content: "Write about your day. Type ### and a space for a heading.";
   color: #8592a6;
   float: left;
@@ -514,7 +514,7 @@ body:has(.journal) {
   padding: 6px 0;
   border-radius: 3px;
 }
-.task .task-name:hover {
+.task button.task-name:hover {
   color: var(--blue);
   text-decoration: underline;
   text-underline-offset: 3px;
@@ -538,45 +538,143 @@ body:has(.journal) {
 #name {
   font-size: 14px;
 }
-#task-dialog {
-  margin: auto;
-  border: 0;
-  border-radius: 16px;
-  width: min(410px, 92vw);
-  padding: 24px;
-  color: inherit;
-  box-shadow: 0 16px 60px #142b5330;
+.task .delete.confirm {
+  color: #c62439;
+  background: #ffebee;
+  font-size: 20px;
+  font-weight: 600;
 }
-#task-dialog::backdrop {
-  background: #14243e55;
+.task textarea.task-name {
+  box-sizing: border-box;
+  border: none;
+  resize: none;
+  overflow: hidden;
+  outline: 2px solid #93b9ff;
+  outline-offset: 2px;
+  background: #f7faff;
 }
-#task-form {
-  display: grid;
-  gap: 16px;
-  grid-template-columns: minmax(0, 1fr);
+.task textarea.task-name[aria-invalid="true"] {
+  outline-color: #c62439;
 }
-#task-form textarea {
-  resize: vertical;
-  width: 100%;
-}
-#task-form p {
-  margin: 0;
-  overflow-wrap: anywhere;
-  white-space: pre-wrap;
-}
-#task-error {
-  color: #a12631;
-}
-.task-buttons {
+
+.task .task-open {
   display: flex;
   justify-content: flex-end;
-  gap: 10px;
+  align-items: center;
+  gap: 4px;
+  padding: 0 6px;
+  height: 32px;
+  color: #77869c;
+  font-size: 12px;
+  border-radius: 6px;
 }
-#task-confirm {
-  background: var(--blue);
-  border: 0;
-  color: white;
+.task-open span {
+  display: none;
 }
-#task-confirm.danger {
-  background: #bd3041;
+.task .task-open:is(:hover, :focus-visible) {
+  color: var(--blue);
+}
+@media (hover: hover) and (pointer: fine) {
+  .task .task-open {
+    width: 66px;
+    flex: none;
+  }
+  .task:not(:hover) .task-open:not(.has-body, :focus-visible) {
+    opacity: 0;
+  }
+  .task:hover .task-open span {
+    display: inline;
+  }
+}
+@media (hover: none), (pointer: coarse) {
+  .task .task-open {
+    width: 40px;
+    height: 40px;
+    justify-content: center;
+    color: #abb8cb;
+  }
+  .task .task-open.has-body {
+    color: var(--blue);
+    background: #edf4ff;
+  }
+}
+body:has(#task-page[open]) {
+  overflow: hidden;
+}
+#task-page {
+  margin: 0 0 0 auto;
+  width: min(550px, 92vw);
+  height: 100dvh;
+  max-width: none;
+  max-height: none;
+  box-sizing: border-box;
+  padding: 18px 28px 48px;
+  border: none;
+  color: inherit;
+  box-shadow: -8px 0 36px #172c501c;
+  overscroll-behavior: contain;
+}
+#task-page::backdrop {
+  background: #14243e38;
+}
+@media (prefers-reduced-motion: no-preference) {
+  #task-page[open] {
+    animation: slide-in-task 0.19s ease-out;
+  }
+  @keyframes slide-in-task {
+    from {
+      transform: translateX(100%);
+    }
+  }
+}
+@media (max-width: 720px) {
+  #task-page {
+    width: 100vw;
+    padding: 12px 16px 40px;
+  }
+}
+#page-close {
+  border: none;
+  color: #62738c;
+  font-size: 24px;
+  padding: 2px 10px 6px;
+}
+#page-name {
+  display: block;
+  width: 100%;
+  box-sizing: border-box;
+  margin: 24px 0 12px;
+  font-size: 25px;
+  font-weight: 700;
+  line-height: 1.35;
+  border: none;
+  padding: 3px 0;
+  resize: none;
+  overflow: hidden;
+}
+.page-check {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 24px;
+  font-size: 14px;
+}
+#page-done {
+  width: 17px;
+  height: 17px;
+  accent-color: var(--blue);
+}
+#page-error {
+  margin: 12px 0;
+  color: #a12631;
+}
+#page-notice {
+  display: block;
+  margin-bottom: 12px;
+}
+#page-body .diary-prose {
+  min-height: 45dvh;
+}
+#page-body.empty .diary-prose:not(:focus) > p:only-child::before {
+  content: "Add notes…";
 }

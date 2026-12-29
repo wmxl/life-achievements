@@ -25,6 +25,13 @@ export const GET: APIRoute = async ({ request, url }) => {
         return reply({}, 403);
       return reply(await api.save(await request.json()));
     }
+    const date = url.searchParams.get("date");
+    const task = url.searchParams.get("task");
+    if (task) return reply(await api.taskBody(date, task));
+    if (url.searchParams.has("icons"))
+      return reply(
+        await api.taskIcons(date, Number(url.searchParams.get("icons"))),
+      );
     const before = url.searchParams.get("before");
     return reply(
       before

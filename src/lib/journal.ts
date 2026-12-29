@@ -1,6 +1,6 @@
 import { diaryChecks, habitNames } from "./diary-fields.js";
 import { previewMarkdown } from "./markdown.js";
-type Task = { id: string; name: string; done: boolean };
+import { taskPage, type Task } from "./task-page";
 type Check = (typeof diaryChecks)[number];
 type Day = Partial<Record<Check, boolean>> & {
   date: string;
@@ -69,7 +69,13 @@ function sample(date: string): Day {
       "Read 20 pages",
       "Plan the week",
       "Walk after dinner",
-    ].map((name, i) => ({ name, id: String(i), done: i < (current ? 2 : 3) })),
+    ].map((name, i) => ({
+      name,
+      id: String(i),
+      hasBody: i === 2,
+      remark: i === 2 ? "### Priorities\n- [ ] Plan Monday" : "",
+      done: i < (current ? 2 : 3),
+    })),
   };
 }
 const count = (d: Day) => d.tasks.filter((t) => t.done).length;
@@ -189,7 +195,10 @@ export async function start() {
   let dirty: Change = {},
     timer = 0,
     writing = false;
-  const pending = () => writing || !!Object.keys(dirty).length;
+  const pending = () =>
+    writing ||
+    !!Object.keys(dirty).length ||
+    !!document.querySelector("#tasks textarea[data-dirty]");
   window.onbeforeunload = (e) => {
     if (pending()) {
       e.preventDefault();
@@ -209,72 +218,139 @@ export async function start() {
   el("next").onclick = () => go(shift(date, 1));
   input("next").disabled = date >= localDate();
   el("today").onclick = () => go(localDate());
-  const dialog = el("task-dialog") as HTMLDialogElement;
-  const titleInput = el("task-title-input") as HTMLTextAreaElement;
-  const confirmTask = input("task-confirm");
-  const cancelTask = input("task-cancel");
-  const failure = el("task-error");
-  cancelTask.onclick = () => dialog.close();
-  dialog.oncancel = (e) => {
-    if (confirmTask.disabled) e.preventDefault();
-  };
-  function manage(task: Task, action: "rename" | "delete") {
-    const remove = action === "delete";
-    failure.hidden = true;
-    el("task-title").textContent = remove ? "Delete task?" : "Edit task";
-    titleInput.hidden = titleInput.disabled = remove;
-    titleInput.value = task.name;
-    titleInput.setCustomValidity("");
-    titleInput.oninput = () => titleInput.setCustomValidity("");
-    const warning = el("task-warning");
-    warning.hidden = !remove;
-    const taskName = task.name || "Untitled task";
-    warning.textContent = demo
-      ? `Remove “${taskName}” from this demo?`
-      : `Move “${taskName}” to Notion Trash? You can restore it in Notion.`;
-    confirmTask.textContent = remove ? "Delete" : "Save";
-    confirmTask.classList.toggle("danger", remove);
-    el("task-form").onsubmit = (e) => {
-      e.preventDefault();
-      const title = titleInput.value.trim();
-      if (!remove && !title) {
-        titleInput.setCustomValidity("Enter a task name");
-        titleInput.reportValidity();
+  const renaming = new Map<Task, Promise<void>>();
+  function editName(task: Task, title: HTMLButtonElement) {
+    const field = document.createElement("textarea");
+    field.className = "task-name";
+    field.rows = 1;
+    field.maxLength = 300;
+    field.value = task.name;
+    field.setAttribute("aria-label", "Task name");
+    title.hidden = true;
+    title.after(field);
+    const resize = () => {
+      field.style.height = "auto";
+      field.style.height = field.scrollHeight + "px";
+    };
+    function finish() {
+      field.onblur = null;
+      field.remove();
+      title.hidden = false;
+    }
+    function commit() {
+      if (field.readOnly) return;
+      const name = field.value.trim();
+      if (!name || name === task.name) {
+        finish();
         return;
       }
-      if (!remove && title === task.name) {
-        dialog.close();
-        return;
-      }
-      if (confirmTask.disabled) return;
-      failure.hidden = true;
-      titleInput.readOnly = true;
-      confirmTask.disabled = cancelTask.disabled = true;
-      void write(async () => {
+      field.readOnly = true;
+      const saving = write(async () => {
         try {
           if (!demo)
             await api("", {
               date,
-              action,
+              action: "rename",
               id: task.id,
               originalName: task.name,
-              name: remove ? undefined : title,
+              name,
             });
-          if (remove) day.tasks = day.tasks.filter((t) => t.id !== task.id);
-          else task.name = title;
-          dialog.close();
+          task.name = name;
+          finish();
           render();
-        } finally {
-          titleInput.readOnly = false;
-          confirmTask.disabled = cancelTask.disabled = false;
+        } catch (e) {
+          field.readOnly = false;
+          field.setAttribute("aria-invalid", "true");
+          throw e;
         }
-      }, true);
+      }).finally(() => renaming.delete(task));
+      renaming.set(task, saving);
+    }
+    field.oninput = () => {
+      field.toggleAttribute("data-dirty", field.value.trim() !== task.name);
+      field.removeAttribute("aria-invalid");
+      resize();
     };
-    dialog.showModal();
-    if (remove) cancelTask.focus();
-    else titleInput.select();
+    field.onblur = commit;
+    field.onkeydown = (event) => {
+      if (event.isComposing || field.readOnly) return;
+      if (event.key === "Escape") {
+        event.preventDefault();
+        finish();
+        title.focus();
+      } else if (event.key === "Enter" && !event.shiftKey) {
+        event.preventDefault();
+        field.blur();
+      }
+    };
+    resize();
+    field.focus();
+    field.select();
   }
-  const toggling = new Set<string>();
+
+  function setupDelete(task: Task, button: HTMLButtonElement) {
+    let timer = 0;
+    function reset() {
+      clearTimeout(timer);
+      button.classList.remove("confirm");
+      button.title = "Delete task";
+      button.setAttribute(
+        "aria-label",
+        "Delete " + (task.name || "Untitled task"),
+      );
+    }
+    reset();
+    button.onblur = reset;
+    button.onkeydown = (event) => {
+      if (event.key === "Escape") reset();
+      if (event.repeat && event.key === "Enter") event.preventDefault();
+    };
+    button.onclick = () => {
+      if (!button.classList.contains("confirm")) {
+        button.focus({ preventScroll: true });
+        button.classList.add("confirm");
+        button.title = "Click again to delete";
+        button.setAttribute("aria-label", "Confirm deletion of " + task.name);
+        timer = window.setTimeout(reset, 4000);
+        return;
+      }
+      reset();
+      button.disabled = true;
+      void write(async () => {
+        if (!demo)
+          await api("", {
+            date,
+            action: "delete",
+            id: task.id,
+            originalName: task.name,
+          });
+        day.tasks = day.tasks.filter((t) => t !== task);
+        render();
+      }).finally(() => {
+        button.disabled = false;
+      });
+    };
+  }
+  const openPage = taskPage(
+    date,
+    api,
+    demo
+      ? () => sessionStorage.setItem("sample:" + date, JSON.stringify(day))
+      : undefined,
+    render,
+  );
+  function updateOpen(open: HTMLButtonElement, task: Task) {
+    open.classList.toggle("has-body", !!task.hasBody);
+    open.title = task.hasBody ? "Open task with notes" : "Open task";
+    open.setAttribute(
+      "aria-label",
+      open.title + " " + (task.name || "Untitled task"),
+    );
+  }
+  const toggling = new Map<string, Promise<void>>();
+  let openRequest = 0;
+  // Keep existing rows mounted while another task saves, preserving focus and drafts.
+  const rows = new Map<Task, HTMLElement>();
   function render() {
     const total = day.tasks.length;
     el("count").textContent = count(day) + " / " + total + " done";
@@ -282,48 +358,82 @@ export async function start() {
     bar.max = total || 1;
     bar.value = count(day);
     const list = el("tasks");
-    list.replaceChildren();
+    for (const [task, row] of rows) {
+      if (day.tasks.includes(task)) continue;
+      row.remove();
+      rows.delete(task);
+    }
+    list.querySelector("p")?.remove();
     if (!total) list.append(node("p", "No tasks yet. Add one below."));
     for (const task of day.tasks) {
-      const row = node("div", "");
       const taskName = task.name || "Untitled task";
-      row.className = "task";
-      const box = document.createElement("input");
-      box.type = "checkbox";
-      box.setAttribute("aria-label", "Complete " + taskName);
+      let row = rows.get(task);
+      if (!row) {
+        row = createRow(task);
+        rows.set(task, row);
+        list.append(row);
+      }
+      const box = row.querySelector("input")!;
       box.checked = task.done;
-      box.onchange = () => {
-        const done = box.checked;
-        box.checked = task.done;
-        if (toggling.has(task.id)) return;
-        toggling.add(task.id);
-        void write(async () => {
-          if (!demo)
-            await api("", { date, action: "toggle", id: task.id, done });
-          task.done = done;
-          render();
-        }).finally(() => toggling.delete(task.id));
-      };
-      const title = document.createElement("button");
-      title.type = "button";
-      title.className = "task-name";
-      title.textContent = taskName;
-      title.title = "Edit task";
-      title.onclick = () => manage(task, "rename");
-      const remove = document.createElement("button");
-      remove.type = "button";
-      remove.className = "delete";
-      remove.textContent = "×";
-      remove.title = "Delete task";
-      remove.setAttribute("aria-label", "Delete " + taskName);
-      remove.onclick = () => manage(task, "delete");
-      row.append(box, title, remove);
-      list.append(row);
+      box.setAttribute("aria-label", "Complete " + taskName);
+      row.querySelector("button.task-name")!.textContent = taskName;
+      const remove = row.querySelector(".delete")!;
+      if (!remove.classList.contains("confirm"))
+        remove.setAttribute("aria-label", "Delete " + taskName);
+      updateOpen(row.querySelector(".task-open")!, task);
     }
+  }
+  function createRow(task: Task) {
+    const row = node("div", "");
+    row.className = "task";
+    const box = document.createElement("input");
+    box.type = "checkbox";
+    box.onchange = () => {
+      const done = box.checked;
+      box.checked = task.done;
+      if (toggling.has(task.id)) return;
+      const saving = write(async () => {
+        if (!demo) await api("", { date, action: "toggle", id: task.id, done });
+        task.done = done;
+        render();
+      }).finally(() => toggling.delete(task.id));
+      toggling.set(task.id, saving);
+    };
+    const title = document.createElement("button");
+    title.type = "button";
+    title.className = "task-name";
+    title.title = "Edit task";
+    title.onclick = () => editName(task, title);
+    const remove = document.createElement("button");
+    remove.type = "button";
+    remove.className = "delete";
+    remove.textContent = "×";
+    setupDelete(task, remove);
+    const template = el("open-task") as HTMLTemplateElement;
+    const open = template.content.firstElementChild!.cloneNode(
+      true,
+    ) as HTMLButtonElement;
+    open.onclick = async () => {
+      const request = ++openRequest;
+      // Wait for the row's pending changes before copying its state into the panel.
+      while (renaming.has(task) || toggling.has(task.id)) {
+        await Promise.all([renaming.get(task), toggling.get(task.id)]);
+        if (request !== openRequest) return;
+      }
+      if (!row.isConnected || remove.disabled) return;
+      const field = row.querySelector("textarea");
+      if (field) {
+        field.focus();
+        return;
+      }
+      void openPage(task);
+    };
+    row.append(box, title, open, remove);
+    return row;
   }
   // Serialize writes without disabling unrelated inputs during diary autosave.
   const queue: Array<() => void> = [];
-  async function write(operation: () => Promise<void>, fromDialog = false) {
+  async function write(operation: () => Promise<void>) {
     if (writing) await new Promise<void>((resolve) => queue.push(resolve));
     writing = true;
     status("Saving…");
@@ -333,15 +443,6 @@ export async function start() {
       if (demo) sessionStorage.setItem("sample:" + date, JSON.stringify(day));
       status(demo ? "Saved in this tab" : "Saved");
     } catch (e) {
-      if (fromDialog && dialog.open) {
-        failure.hidden = false;
-        failure.textContent =
-          e instanceof Error
-            ? e.message
-            : "Could not save the task. Try again.";
-        status("Not saved");
-        return;
-      }
       error(e);
       el("retry").onclick = () =>
         Object.keys(dirty).length ? void flush() : location.reload();
@@ -412,7 +513,26 @@ export async function start() {
       adding = false;
     });
   };
+  async function loadIcons() {
+    for (let offset = 0; offset < day.tasks.length; offset += 8) {
+      const { icons, more } = await api(
+        "?date=" + encodeURIComponent(date) + "&icons=" + offset,
+      );
+      for (const task of day.tasks) {
+        if (task.hasBody !== undefined || !Object.hasOwn(icons, task.id))
+          continue;
+        task.hasBody = icons[task.id];
+        const row = rows.get(task);
+        if (row) updateOpen(row.querySelector(".task-open")!, task);
+      }
+      if (!more) break;
+    }
+  }
   render();
+  if (!demo)
+    void loadIcons().catch(() => {
+      /* Open remains available if hints fail. */
+    });
   try {
     const { setupEditor } = await import("./diary-editor.js");
     setupEditor(

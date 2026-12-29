@@ -58,9 +58,16 @@ export function serializeBlock(node) {
   return node.type === "codeBlock" ? result : result.replace(/  \n/g, "\\\n");
 }
 
-export function setupEditor(element, source, readOnly, change, blur) {
-  const tools = document.getElementById("format");
-  const notice = document.getElementById("readonly");
+export function setupEditor(
+  element,
+  source,
+  readOnly,
+  change,
+  blur,
+  task = false,
+) {
+  const tools = document.getElementById(task ? "page-format" : "format");
+  const notice = document.getElementById(task ? "page-notice" : "readonly");
   const originals = new WeakMap();
   // Never silently flatten embedded blocks or unsupported Notion annotations.
   if (
@@ -83,7 +90,7 @@ export function setupEditor(element, source, readOnly, change, blur) {
       attributes: {
         role: "textbox",
         "aria-multiline": "true",
-        "aria-label": "Diary entry",
+        "aria-label": task ? "Task content" : "Diary entry",
         class: "markdown diary-prose",
         spellcheck: "false",
       },
@@ -168,5 +175,9 @@ export function setupEditor(element, source, readOnly, change, blur) {
       e.preventDefault();
       link();
     }
+  };
+  return () => {
+    editor.destroy();
+    tools.onclick = tools.onmousedown = element.onkeydown = null;
   };
 }

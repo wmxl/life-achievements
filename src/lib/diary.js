@@ -20,8 +20,16 @@ const rich = (content) =>
 const dateFilter = (equals) => ({ property: "Date", date: { equals } });
 const relation = (contains) => ({ property: "Diary", relation: { contains } });
 
+const presence = new Map();
+
 export function createDiary(token, request = fetch) {
-  async function notion(path, body, method = "POST", version = "2022-06-28") {
+  async function notion(
+    path,
+    body,
+    method = "POST",
+    version = "2022-06-28",
+    retry = true,
+  ) {
     if (!token) throw new DiaryError("Set NOTION_TOKEN first.", 503);
     const res = await request("https://api.notion.com/v1/" + path, {
       method,
@@ -33,6 +41,13 @@ export function createDiary(token, request = fetch) {
       body: JSON.stringify(body),
       signal: AbortSignal.timeout(12000),
     });
+    if (res.status === 429 && retry) {
+      const wait = Number(res.headers.get("retry-after") || 1);
+      if (wait >= 0 && wait <= 5) {
+        await new Promise((resolve) => setTimeout(resolve, wait * 1000));
+        return notion(path, body, method, version, false);
+      }
+    }
     if (res.status === 404 || res.status === 403)
       throw new DiaryError(
         "Connect life-achievements to Diary and Diary Tasks and check read and write access.",
@@ -84,9 +99,10 @@ export function createDiary(token, request = fetch) {
         sorts: [{ timestamp: "created_time", direction: "ascending" }],
         start_cursor: cursor,
       });
-      for (const { id, properties: p } of data.results) {
+      for (const { id, last_edited_time, properties: p } of data.results) {
         list.push({
           id,
+          edited: last_edited_time,
           day: p.Diary.relation[0]?.id,
           name: plain(p.Name.title),
           done: p.Done.checkbox,
@@ -130,6 +146,45 @@ export function createDiary(token, request = fetch) {
     }
     return { days, more: data.has_more };
   }
+  async function tasksForDate(date) {
+    const page = await findDay(date);
+    return page ? readTasks([page.id]) : [];
+  }
+  async function taskBody(date, id) {
+    const task = (await tasksForDate(date)).find((t) => t.id === id);
+    if (!task) throw new DiaryError("Task no longer available.", 404);
+    const { remark, readOnly } = await readBody(notion, task.id, true);
+    return { remark, readOnly };
+  }
+  // Only probe pages belonging to this day. Keep background requests bounded.
+  async function taskIcons(date, offset) {
+    if (!Number.isSafeInteger(offset) || offset < 0)
+      throw new DiaryError("Invalid offset.");
+    const list = await tasksForDate(date);
+    const icons = {};
+    for (const { id, edited } of list.slice(offset, offset + 8)) {
+      const cached = presence.get(id);
+      if (edited && cached?.edited === edited && cached.until > Date.now()) {
+        icons[id] = cached.present;
+        continue;
+      }
+      const data = await notion(
+        "pages/" + id + "/markdown",
+        undefined,
+        "GET",
+        "2026-03-11",
+      );
+      const present =
+        !!data.truncated ||
+        !!data.markdown.replace(/<empty-block\/>/g, "").trim();
+      icons[id] = present;
+      if (presence.size >= 500) presence.delete(presence.keys().next().value);
+      presence.set(id, { edited, present, until: Date.now() + 60000 });
+      if (id !== list.at(-1).id)
+        await new Promise((resolve) => setTimeout(resolve, 350));
+    }
+    return { icons, more: offset + 8 < list.length };
+  }
   async function save({
     date,
     action,
@@ -144,6 +199,9 @@ export function createDiary(token, request = fetch) {
   }) {
     const properties = {};
     switch (action) {
+      case "editTask":
+        encodeBody(remark, true);
+        break;
       case "toggle":
         if (typeof done !== "boolean" || typeof id !== "string" || !id)
           throw new DiaryError("Invalid task.");
@@ -178,14 +236,28 @@ export function createDiary(token, request = fetch) {
         throw new DiaryError("Invalid action.");
     }
     let page = await findDay(date);
-    if (["toggle", "rename", "delete"].includes(action)) {
+    if (["toggle", "rename", "delete", "editTask"].includes(action)) {
       const task =
         page && (await readTasks([page.id])).find((t) => t.id === id);
-      if (!task || (action !== "toggle" && task.name !== originalName))
+      if (
+        !task ||
+        (["rename", "delete"].includes(action) && task.name !== originalName)
+      )
         throw new DiaryError(
           "This task has changed. Refresh and try again.",
           409,
         );
+      if (action === "editTask") {
+        const saved = await updateBody(
+          notion,
+          id,
+          remark,
+          originalRemark,
+          true,
+        );
+        presence.delete(id);
+        return { remark: saved };
+      }
       if (action === "delete") {
         await notion("pages/" + task.id, { archived: true }, "PATCH");
         return { id, deleted: true };
@@ -245,5 +317,5 @@ export function createDiary(token, request = fetch) {
       );
     return { date, remark: savedRemark };
   }
-  return { day, history, save };
+  return { day, history, save, taskBody, taskIcons };
 }

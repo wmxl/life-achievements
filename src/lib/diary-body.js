@@ -36,7 +36,7 @@ function convertLines(source, encode) {
     throw new DiaryError("Close the code block before saving.");
   return lines.join("") + (separator === "<br>" ? "\\" : "");
 }
-function section(data) {
+function section(data, task) {
   if (typeof data.markdown !== "string" || data.truncated)
     throw new DiaryError("This entry is incomplete. Open it in Notion.", 409);
   const lines = data.markdown.split("\n");
@@ -53,11 +53,11 @@ function section(data) {
       if (marker?.startsWith(fence)) fence = "";
       continue;
     }
-    if (boundary.test(line)) {
+    if (!task && boundary.test(line)) {
       end = i;
       break;
     }
-    if (/^#{1,6} Diary\s*$/i.test(line)) start = i + 1;
+    if (!task && /^#{1,6} Diary\s*$/i.test(line)) start = i + 1;
   }
   const templateStart = start;
   while (start < end && blank(lines[start])) start++;
@@ -72,20 +72,22 @@ function section(data) {
   };
 }
 
-export async function readBody(notion, id) {
+export async function readBody(notion, id, task = false) {
   return section(
     await notion("pages/" + id + "/markdown", undefined, "GET", version),
+    task,
   );
 }
 
-export function encodeBody(value) {
+export function encodeBody(value, task = false) {
   if (typeof value !== "string" || value.length > 50000)
     throw new DiaryError("Entries can contain up to 50,000 characters.");
   if (
     protectedBlock.test(value) ||
-    value
-      .split("\n")
-      .some((line) => boundary.test(line) || /^#{1,6} Diary\s*$/i.test(line))
+    (!task &&
+      value
+        .split("\n")
+        .some((line) => boundary.test(line) || /^#{1,6} Diary\s*$/i.test(line)))
   )
     throw new DiaryError(
       "Edit embedded content and section headings in Notion.",
@@ -93,15 +95,15 @@ export function encodeBody(value) {
   return convertLines(value, true);
 }
 
-export async function updateBody(notion, id, next, original) {
-  const body = await readBody(notion, id);
+export async function updateBody(notion, id, next, original, task = false) {
+  const body = await readBody(notion, id, task);
   if (body.remark === next) return next;
   if (body.readOnly || body.remark !== original)
     throw new DiaryError(
       "This entry changed or contains protected content. Copy your draft before reloading.",
       409,
     );
-  const content = encodeBody(next);
+  const content = encodeBody(next, task);
   let patch;
   if (!body.raw && !body.template) {
     patch = {
@@ -154,5 +156,5 @@ export async function updateBody(notion, id, next, original) {
       "Notion did not apply all changes. Copy your draft before reloading.",
       409,
     );
-  return section(result).remark;
+  return section(result, task).remark;
 }

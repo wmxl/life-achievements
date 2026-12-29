@@ -254,3 +254,66 @@ test("first check creates a Diary entry with the selected fields and weight", as
   assert.ok(p.找工作.checkbox && p.自媒体.checkbox);
   assert.equal(p.体重.number, 65);
 });
+
+test("task pages include Diary and Tasks headings and patch only that task", async () => {
+  const body = { markdown: "intro\n# Diary\n## Tasks\nnotes" };
+  const tasks = { results: [task] };
+  const next = body.markdown + "!";
+  const { api, calls } = mock(rows, tasks, body, rows, tasks, body, {
+    markdown: next,
+  });
+  assert.deepEqual(await api.taskBody(date, "task"), {
+    remark: body.markdown,
+    readOnly: false,
+  });
+  const result = await api.save({
+    date,
+    action: "editTask",
+    id: "task",
+    remark: next,
+    originalRemark: body.markdown,
+  });
+  assert.equal(result.remark, next);
+  assert.match(calls.at(-1).url, /pages\/task\/markdown$/);
+  assert.deepEqual(calls.at(-1).body.update_content.content_updates, [
+    { old_str: "notes", new_str: "notes!" },
+  ]);
+});
+
+test("task body access is scoped to the date and rejects stale edits", async () => {
+  const tasks = { results: [task] };
+  const { api, calls } = mock(rows, tasks, rows, tasks, rows, tasks, {
+    markdown: "changed",
+  });
+  const edit = {
+    date,
+    action: "editTask",
+    id: "task",
+    remark: "draft",
+    originalRemark: "",
+  };
+  await assert.rejects(api.taskBody(date, "other"));
+  await assert.rejects(api.save({ ...edit, id: "other" }));
+  await assert.rejects(api.save(edit), { status: 409 });
+  assert.equal(calls.filter((c) => c.method === "PATCH").length, 0);
+});
+
+test("task icons ignore empty blocks and include embedded content", async () => {
+  const tasks = { results: [task] };
+  const { api } = mock(
+    rows,
+    tasks,
+    { markdown: "<empty-block/>\n " },
+    rows,
+    tasks,
+    { markdown: "<image/>" },
+  );
+  assert.deepEqual(await api.taskIcons(date, 0), {
+    icons: { task: false },
+    more: false,
+  });
+  assert.deepEqual(await api.taskIcons(date, 0), {
+    icons: { task: true },
+    more: false,
+  });
+});

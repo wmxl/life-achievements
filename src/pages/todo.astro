@@ -62,17 +62,31 @@ Astro.response.headers.set('Cache-Control', 'private, no-store')
         </form>
       </section>
     </div>
-    <dialog id="task-dialog" aria-labelledby="task-title">
-      <form id="task-form">
-        <h2 id="task-title"></h2>
-        <textarea id="task-title-input" aria-label="Task name" rows="3" maxlength="300" required></textarea>
-        <p id="task-warning" hidden></p>
-        <p id="task-error" role="alert" hidden></p>
-        <div class="task-buttons">
-          <button type="button" id="task-cancel">Cancel</button>
-          <button type="submit" id="task-confirm"></button>
-        </div>
-      </form>
+    <template id="open-task">
+      <button type="button" class="task-open" aria-haspopup="dialog">
+        <svg aria-hidden="true" width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" stroke-linejoin="round" stroke-linecap="round">
+          <path d="M5 3h9l5 5v13H5zM14 3v6h5M9 13h6M9 17h4" />
+        </svg>
+        <span>Open</span>
+      </button>
+    </template>
+    <dialog id="task-page" aria-label="Task page">
+      <div class="line">
+        <button id="page-close" aria-label="Close task page" title="Close (Esc)">»</button>
+        <small role="status" id="page-status"></small>
+      </div>
+      <div id="page-error" role="alert" hidden></div>
+      <div id="page-actions" hidden>
+        <button id="page-retry">Retry</button>
+        <button id="page-discard">Discard changes</button>
+      </div>
+      <textarea id="page-name" rows="1" maxlength="300" aria-label="Page title"></textarea>
+      <label class="page-check"><input type="checkbox" id="page-done"/> Done</label>
+      <small id="page-notice" hidden>Edit this page in Notion to preserve embedded content and formatting.</small>
+      <div class="md-frame" id="page-frame" hidden>
+        <div id="page-format" role="group" aria-label="Task formatting"></div>
+        <div id="page-body"></div>
+      </div>
     </dialog>
     <section id="recent" hidden>
       <div class="line"><h2>Recent entries</h2></div>
